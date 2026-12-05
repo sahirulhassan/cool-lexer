@@ -50,4 +50,4 @@ uv run ty check
 
 ## Study & Viva Prep
 
-New to compilers or regexes? Read **[VIVA_GUIDE.md](VIVA_GUIDE.md)**—it explains all prerequisite concepts, walks through every file in plain English, and gives ready-to-use answers for the viva.
+New to compilers or regexes? Read **[VIVA_GUIDE.md](VIVA_GUIDE.md)**—it explains all prerequisite concepts, walks through every file in plain English, includes Mermaid automata for every lexer rule family, and gives ready-to-use answers for the viva.

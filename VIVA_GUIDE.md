@@ -152,6 +152,107 @@ Suppose the input is `iffy`.
 - If you put `IF` (`if`) as a separate regex rule before `IDENTIFIER`, `IF` would match `"if"` and leave `"fy"` as `IDENTIFIER "fy"` — **WRONG!**
 - Because `WORD` matches `[A-Za-z]+` greedily first, it grabs the entire `"iffy"`. Then `KEYWORDS.get("iffy", TokenType.IDENTIFIER)` sees `"iffy"` is not in `KEYWORDS`, so it emits `IDENTIFIER "iffy"`.
 
+### Automata for Every Lexer Rule (Diagram-as-Code)
+
+The project has one lexer. The diagrams below cover its master scanning loop and every rule family in `_TOKEN_SPECS`. They are Mermaid source, so GitHub renders them directly; no screenshots or external diagram files are needed.
+
+#### Master scanner
+
+At each position the master regex chooses the first matching rule, advances past the lexeme, and either skips it, emits a token, or aborts with an error.
+
+```mermaid
+flowchart TD
+    A([Start at current position]) --> B{A rule matches?}
+    B -- No --> X([LexicalError])
+    B -- Yes --> C[Choose matching named rule]
+    C --> D[Advance to match.end]
+    D --> E{Rule action}
+    E -- NEWLINE --> F[Increment line]
+    E -- WHITESPACE or COMMENT --> G[Skip lexeme]
+    E -- Valid token --> H[Create token]
+    E -- UNTERMINATED_STRING or MISMATCH --> X
+    F --> I{More input?}
+    G --> I
+    H --> I
+    I -- Yes --> A
+    I -- No --> J([Append END_OF_INPUT])
+```
+
+#### Newlines, whitespace, and comments
+
+`NEWLINE` accepts CRLF as one newline, or a single CR or LF. Whitespace requires at least one space or tab. A comment consumes everything after `//` up to—but not including—the next newline.
+
+```mermaid
+flowchart LR
+    S([Start]) -->|CR| CR((NEWLINE: CR))
+    CR -->|LF| CRLF((NEWLINE: CRLF))
+    S -->|LF| LF((NEWLINE: LF))
+    S -->|space or tab| WS((WHITESPACE))
+    WS -->|space or tab| WS
+    S -->|slash| SLASH((OPERATOR: /))
+    SLASH -->|slash| COMMENT((COMMENT))
+    COMMENT -->|not CR or LF| COMMENT
+```
+
+#### Strings
+
+An empty string is accepted by moving directly from the opening quote to the closing quote. If the closing quote is missing, `UNTERMINATED_STRING` consumes the opening quote and content up to newline or EOF, then raises `LexicalError`.
+
+```mermaid
+flowchart LR
+    S([Start]) -->|quote| BODY[Inside string]
+    BODY -->|any character except quote, CR, or LF| BODY
+    BODY -->|quote| OK((STRING_LITERAL))
+    BODY -.->|CR, LF, or EOF before closing quote| ERR([UNTERMINATED_STRING error])
+```
+
+#### Assignment, integers, words, and operators
+
+The word automaton accepts the whole letter sequence before a keyword lookup. Integer and operator paths share the optional leading minus: a digit after `-` makes an integer; otherwise `-` is an operator. Multi-character operators are accepted in preference to their one-character prefixes.
+
+```mermaid
+flowchart LR
+    S([Start]) -->|colon| C1[One colon]
+    C1 -->|colon| C2[Two colons]
+    C2 -->|equals| ASSIGN((ASSIGN: ::=))
+
+    S -->|digit| INT((INT_LITERAL))
+    S -->|minus| MINUS((OPERATOR: -))
+    MINUS -->|digit| INT
+    INT -->|digit| INT
+
+    S -->|letter| WORD((WORD))
+    WORD -->|letter| WORD
+    WORD -.-> LOOKUP[KEYWORDS lookup, else IDENTIFIER]
+
+    S -->|equals| EQ((OPERATOR: =))
+    EQ -->|equals| EQEQ((OPERATOR: ==))
+    S -->|exclamation| BANG[Not yet accepted]
+    BANG -->|equals| NE((OPERATOR: !=))
+    S -->|greater-than| GT((OPERATOR: greater-than))
+    GT -->|equals| GE((OPERATOR: greater-than-or-equal))
+    S -->|less-than| LT((OPERATOR: less-than))
+    LT -->|equals| LE((OPERATOR: less-than-or-equal))
+    S -->|plus, asterisk, or slash| OTHER((OPERATOR))
+```
+
+`digit` means `[0-9]`, `letter` means `[A-Za-z]`. `OPERATOR` lexemes become `IDENTIFIER` tokens in this implementation. A lone `!`, a partial `::`, or any other unmatched character falls through to `MISMATCH` (except newline, which has its own rule).
+
+#### Punctuation and fallback
+
+Each punctuation rule accepts exactly one character. `MISMATCH` is the final catch-all for any non-newline character not accepted by an earlier rule.
+
+```mermaid
+flowchart LR
+    S([Start]) -->|"("| LP((LPAREN))
+    S -->|")"| RP((RPAREN))
+    S -->|comma| COMMA((COMMA))
+    S -->|left brace| LB((LBRACE))
+    S -->|right brace| RB((RBRACE))
+    S -->|semicolon| SEMI((SEMICOLON))
+    S -->|otherwise, non-newline| ERR([MISMATCH error])
+```
+
 ---
 
 ### File 3: `src/cool_lexer/cli.py` (The User Interface)
