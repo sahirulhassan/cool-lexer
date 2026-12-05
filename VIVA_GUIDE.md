@@ -152,6 +152,10 @@ Suppose the input is `iffy`.
 - If you put `IF` (`if`) as a separate regex rule before `IDENTIFIER`, `IF` would match `"if"` and leave `"fy"` as `IDENTIFIER "fy"` — **WRONG!**
 - Because `WORD` matches `[A-Za-z]+` greedily first, it grabs the entire `"iffy"`. Then `KEYWORDS.get("iffy", TokenType.IDENTIFIER)` sees `"iffy"` is not in `KEYWORDS`, so it emits `IDENTIFIER "iffy"`.
 
+### Automata for Every Lexer Rule (Diagram-as-Code)
+
+The project has one lexer. Its Mermaid source diagrams are kept as standalone files in **[`automata/`](automata/README.md)**, covering the master scanner and every rule family in `_TOKEN_SPECS`.
+
 ---
 
 ### File 3: `src/cool_lexer/cli.py` (The User Interface)
